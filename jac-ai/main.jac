@@ -12,11 +12,24 @@
 # Checked with `jac check` against jaclang 0.16.7 and byllm 0.6.19.
 # Run end to end with llama3.1:8b through Ollama. See README.md.
 
+import os;
 import from byllm.lib { Model }
 
 # Local model served by Ollama (https://ollama.com). Pull it first:
 #   ollama pull llama3.1:8b
 glob llm: Model = Model(model_name="ollama/llama3.1:8b");
+
+# Every walker below is public, so each call must carry this secret.
+# Start the API with AI_ACCESS_TOKEN set (at least 16 characters).
+# If it is not set, every call is refused.
+glob ACCESS_TOKEN: str = os.environ.get("AI_ACCESS_TOKEN", "");
+
+# Reported instead of an answer when the token is missing or wrong.
+glob DENIED: str = "ACCESS_DENIED";
+
+def token_ok(given: str) -> bool {
+    return len(ACCESS_TOKEN) >= 16 and given == ACCESS_TOKEN;
+}
 
 node Turn {
     has seq: int;
@@ -34,14 +47,39 @@ glob history: list[dict] = [];
 
 def chat(message: str) -> str by llm(
     conversation=history,
-    system_prompt="You are a helpful personal assistant. Answer the latest message directly and briefly."
+    system_prompt="You are a helpful personal assistant. Answer the latest message directly and briefly.",
+    temperature=0.3
 );
 
-walker Ask {
+walker:pub History {
+    has token: str = "";
+    has reports: list[list[dict]] = [];
+
+    can start with Root entry {
+        if not token_ok(self.token) {
+            report [{"role": "error", "text": DENIED}];
+            disengage;
+        }
+        turns: list[Turn] = sorted([here -->[?:Turn]], key=by_seq);
+        recent: list[dict] = [];
+        for turn in turns[-40:] {
+            recent.append({"role": turn.role, "text": turn.text});
+        }
+        report recent;
+    }
+}
+
+walker:pub Ask {
     has question: str;
+    has token: str = "";
     has reports: list[str] = [];
 
     can start with Root entry {
+        if not token_ok(self.token) {
+            report DENIED;
+            disengage;
+        }
+
         # Graph neighbours have no guaranteed order, so sort by sequence number.
         turns: list[Turn] = sorted([here -->[?:Turn]], key=by_seq);
 
@@ -60,14 +98,3 @@ walker Ask {
     }
 }
 
-with entry {
-    print("Type a message, or 'quit' to stop.");
-    while True {
-        question: str = input("you> ");
-        if question == "quit" {
-            break;
-        }
-        result = root spawn Ask(question=question);
-        print("ai> " + result.reports[0]);
-    }
-}

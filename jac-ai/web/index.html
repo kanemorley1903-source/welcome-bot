@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>My AI</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --surface: #ffffff;
+    --border: #dfe3e9;
+    --text: #1b1f24;
+    --muted: #697282;
+    --accent: #2563eb;
+    --accent-text: #ffffff;
+    --user-bubble: #2563eb;
+    --user-text: #ffffff;
+    --danger: #b42318;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e1116;
+      --surface: #161a21;
+      --border: #2a303b;
+      --text: #e7e9ee;
+      --muted: #9aa3b2;
+      --accent: #3b82f6;
+      --accent-text: #ffffff;
+      --user-bubble: #3b82f6;
+      --user-text: #ffffff;
+      --danger: #f97066;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e1116;
+    --surface: #161a21;
+    --border: #2a303b;
+    --text: #e7e9ee;
+    --muted: #9aa3b2;
+    --accent: #3b82f6;
+    --accent-text: #ffffff;
+    --user-bubble: #3b82f6;
+    --user-text: #ffffff;
+    --danger: #f97066;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  header button {
+    background: none;
+    border: 0;
+    color: var(--muted);
+    font: inherit;
+    padding: 6px 2px;
+    cursor: pointer;
+  }
+
+  #log {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .msg {
+    max-width: 85%;
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: var(--user-bubble);
+    color: var(--user-text);
+    border-bottom-right-radius: 4px;
+  }
+  .msg.assistant {
+    align-self: flex-start;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+  }
+  .msg.error {
+    align-self: stretch;
+    color: var(--danger);
+    border: 1px solid var(--danger);
+    background: transparent;
+  }
+  .msg.pending { color: var(--muted); font-style: italic; }
+  .empty { color: var(--muted); text-align: center; margin: auto; padding: 24px; }
+
+  #composer {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+  #input {
+    flex: 1;
+    min-width: 0;
+    resize: none;
+    font: inherit;
+    font-size: 16px; /* 16px stops iOS zooming in on focus */
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    max-height: 140px;
+  }
+  #send {
+    font: inherit;
+    font-weight: 600;
+    color: var(--accent-text);
+    background: var(--accent);
+    border: 0;
+    border-radius: 12px;
+    padding: 0 18px;
+    min-height: 44px;
+    cursor: pointer;
+  }
+  #send:disabled { opacity: 0.5; cursor: default; }
+
+  #token-box {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  #token-box[hidden] { display: none; }
+  #token-form {
+    width: 100%;
+    max-width: 360px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  #token-form h2 { font-size: 18px; margin: 0; }
+  #token-form p { color: var(--muted); margin: 0; font-size: 15px; }
+  #token-input {
+    font: inherit;
+    font-size: 16px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    min-height: 44px;
+  }
+  #token-form button {
+    font: inherit;
+    font-weight: 600;
+    color: var(--accent-text);
+    background: var(--accent);
+    border: 0;
+    border-radius: 12px;
+    min-height: 44px;
+    cursor: pointer;
+  }
+  #token-error { color: var(--danger); font-size: 15px; min-height: 1em; margin: 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>My AI</h1>
+  <button id="forget" type="button">Sign out</button>
+</header>
+
+<main id="log" aria-live="polite">
+  <p class="empty" id="empty">Ask me anything.</p>
+</main>
+
+<form id="composer">
+  <textarea id="input" rows="1" placeholder="Message" aria-label="Message"></textarea>
+  <button id="send" type="submit">Send</button>
+</form>
+
+<div id="token-box" hidden>
+  <form id="token-form">
+    <h2>Access token</h2>
+    <p>Enter the access token set on your computer.</p>
+    <input id="token-input" type="password" autocomplete="current-password" aria-label="Access token">
+    <p id="token-error"></p>
+    <button type="submit">Continue</button>
+  </form>
+</div>
+
+<script>
+(() => {
+  const log = document.getElementById("log");
+  const empty = document.getElementById("empty");
+  const form = document.getElementById("composer");
+  const input = document.getElementById("input");
+  const sendBtn = document.getElementById("send");
+  const tokenBox = document.getElementById("token-box");
+  const tokenForm = document.getElementById("token-form");
+  const tokenInput = document.getElementById("token-input");
+  const tokenError = document.getElementById("token-error");
+
+  // The token is kept only in this browser, so the phone does not ask every time.
+  const storage = {
+    get() { try { return localStorage.getItem("aiToken") || ""; } catch (e) { return ""; } },
+    set(t) { try { localStorage.setItem("aiToken", t); } catch (e) {} },
+    clear() { try { localStorage.removeItem("aiToken"); } catch (e) {} },
+  };
+
+  function showTokenBox(message) {
+    tokenError.textContent = message || "";
+    tokenBox.hidden = false;
+    tokenInput.value = "";
+    tokenInput.focus();
+  }
+
+  function addMessage(role, text) {
+    if (empty) empty.remove();
+    const el = document.createElement("div");
+    el.className = "msg " + role;
+    el.textContent = text;
+    log.appendChild(el);
+    log.scrollTop = log.scrollHeight;
+    return el;
+  }
+
+  async function api(path, options = {}) {
+    const res = await fetch(path, {
+      ...options,
+      headers: { "Content-Type": "application/json", "X-Access-Token": storage.get(), ...(options.headers || {}) },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      storage.clear();
+      showTokenBox("That token did not work. Try again.");
+      throw new Error("unauthorised");
+    }
+    if (!res.ok) throw new Error(data.error || ("Request failed (" + res.status + ")"));
+    return data;
+  }
+
+  async function loadHistory() {
+    try {
+      const data = await api("/api/history");
+      for (const m of data.messages) addMessage(m.role === "user" ? "user" : "assistant", m.text);
+    } catch (e) {
+      if (e.message !== "unauthorised") addMessage("error", e.message);
+    }
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const question = input.value.trim();
+    if (!question || sendBtn.disabled) return;
+    input.value = "";
+    sendBtn.disabled = true;
+    addMessage("user", question);
+    const pending = addMessage("pending", "Thinking…");
+    try {
+      const data = await api("/api/ask", { method: "POST", body: JSON.stringify({ question }) });
+      pending.remove();
+      addMessage("assistant", data.answer || "(no answer)");
+    } catch (e) {
+      pending.remove();
+      if (e.message !== "unauthorised") addMessage("error", e.message);
+    } finally {
+      sendBtn.disabled = false;
+      input.focus();
+    }
+  });
+
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
+  });
+
+  tokenForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const token = tokenInput.value.trim();
+    if (token.length < 16) {
+      tokenError.textContent = "The token is at least 16 characters.";
+      return;
+    }
+    storage.set(token);
+    tokenBox.hidden = true;
+    loadHistory();
+  });
+
+  document.getElementById("forget").addEventListener("click", () => {
+    storage.clear();
+    log.innerHTML = "";
+    showTokenBox("");
+  });
+
+  if (storage.get()) {
+    loadHistory();
+  } else {
+    showTokenBox("");
+  }
+})();
+</script>
+</body>
+</html>
