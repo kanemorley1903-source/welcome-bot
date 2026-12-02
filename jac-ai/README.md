@@ -5,9 +5,9 @@ Jac's own features rather than on Claude:
 
 | Feature | Used for |
 | --- | --- |
-| Object-Spatial graph (`node`, `root`, `++>`) | Storing the conversation as a graph |
-| Walker (`walker Ask`) | Travelling the graph to collect recent context |
-| `by llm()` (byLLM) | Generating the reply with a local model |
+| Object-Spatial graph (`node`, `root`, `++>`) | Storing the conversation as a graph, saved to disk |
+| Walker (`walker Ask`) | Travelling the graph to collect the recent turns |
+| `by llm(conversation=...)` (byLLM) | Sending those turns to a local model as chat messages |
 
 Nothing in this project calls Claude or Anthropic, and no API key is needed.
 The model runs on your own machine through Ollama.
@@ -17,14 +17,16 @@ The model runs on your own machine through Ollama.
 | Check | Result |
 | --- | --- |
 | `jac check main.jac` (jaclang 0.16.7, byllm 0.6.19) | Passes, no warnings |
-| Run with a stand-in model (byLLM `MockLLM`, canned replies) | Works: turns are stored, the walker gathers context in order, and memory survives a restart |
-| Run with a real model (Ollama, `llama3.2` 3B, CPU only) | Works. Answers direct questions ("capital of France" gives "Paris") and keeps memory across restarts. Recalling earlier questions is weak with a 3B model |
+| Run with `llama3.1:8b` through Ollama, CPU only | Works. Direct questions are answered correctly ("capital of France" gives "Paris"), earlier turns are recalled, and memory survives a restart |
+| Known weak spot | Questions *about* the conversation are often answered as if they were new questions. For example, "What did I just ask you?" |
+
+A reply takes about 5 to 15 seconds on a 4-core CPU with no GPU.
 
 ## Setup
 
 ```sh
 pip install jaclang byllm
-ollama pull llama3.2          # or any local model; change model_name in main.jac to match
+ollama pull llama3.1:8b       # about 5 GB; change model_name in main.jac to use another model
 ollama serve                  # if Ollama is not already running
 ```
 
@@ -46,8 +48,7 @@ that folder. It is listed in `.gitignore`, so it is never committed.
 ## Known limits
 
 - **Context is capped** at the last 12 turns. Older turns are still stored, but
-  the model does not see them in the prompt.
+  the model does not see them.
 - **No tools.** It only talks. It cannot browse, run code or read files.
-- **Quality depends on the model.** A small local model answers simply. Swap
-  `model_name` for a bigger one if your hardware allows it.
+- **Recall of earlier messages is imperfect** with an 8B model. Larger models do better.
 - **Single user.** Everything goes into one shared memory.
