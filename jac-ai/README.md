@@ -12,25 +12,20 @@ Jac's own features rather than on Claude:
 Nothing in this project calls Claude or Anthropic, and no API key is needed.
 The model runs on your own machine through Ollama.
 
-## Status: not yet verified
+## Status
 
-This code has **not been compiled or run**. It was written from search snippets,
-because the official Jac docs were not reachable from the environment it was
-written in. Treat it as a starting point and check these first:
-
-1. `jac check main.jac` compiles the file without running it.
-2. `import from jaclang.byllm.lib { Model }`: newer byLLM releases use this path,
-   older ones use `byllm.lib`. Use whichever your installed version accepts.
-3. `result.reports[0]`: confirm that a walker spawn result exposes `.reports`.
-4. `here ++> Turn(...)`: confirm this creates and connects a node in your Jac version.
-5. The model string `ollama/llama3.2`: confirm the LiteLLM format your byLLM version expects.
+| Check | Result |
+| --- | --- |
+| `jac check main.jac` (jaclang 0.16.7, byllm 0.6.19) | Passes, no warnings |
+| Run with a stand-in model (byLLM `MockLLM`, canned replies) | Works: turns are stored, the walker gathers context in order, and memory survives a restart |
+| Run with a real model (Ollama) | **Not yet tested.** It reaches Ollama and fails with "connection refused" until Ollama is running |
 
 ## Setup
 
 ```sh
-pip install jaclang
-jac install byllm            # the by llm() plugin; name per the byLLM docs
-ollama pull llama3.2         # any local model works; change model_name to match
+pip install jaclang byllm
+ollama pull llama3.2          # or any local model; change model_name in main.jac to match
+ollama serve                  # if Ollama is not already running
 ```
 
 ## Run
@@ -42,11 +37,17 @@ jac run main.jac
 
 Type a message and press Enter. Type `quit` to stop.
 
+## Memory
+
+Conversation turns are saved in a `.jac/` folder inside `jac-ai/`. The assistant
+remembers them the next time you run it. To make it forget everything, delete
+that folder. It is listed in `.gitignore`, so it is never committed.
+
 ## Known limits
 
-- **Memory lasts only for one run.** The graph lives in process memory, so it
-  is gone when the program exits. Saving it is the next thing to add.
-- **Context is capped** at the last 12 turns, so long conversations forget older ones.
+- **Context is capped** at the last 12 turns. Older turns are still stored, but
+  the model does not see them in the prompt.
 - **No tools.** It only talks. It cannot browse, run code or read files.
 - **Quality depends on the model.** A small local model answers simply. Swap
   `model_name` for a bigger one if your hardware allows it.
+- **Single user.** Everything goes into one shared memory.

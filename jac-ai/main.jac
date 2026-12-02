@@ -6,36 +6,49 @@
 #   - `by llm()`: the reply is written by a local open-weights model through
 #     byLLM. No Claude or Anthropic code or API key is used anywhere here.
 #
-# STATUS: UNVERIFIED. This file has not been compiled or run yet. See README.md.
+# Checked with `jac check` against jaclang 0.16.7 and byllm 0.6.19.
+# Not yet run end to end against a real model. See README.md.
 
-import from jaclang.byllm.lib { Model }
+import from byllm.lib { Model }
 
 # Local model served by Ollama (https://ollama.com). Pull it first:
 #   ollama pull llama3.2
-glob llm = Model(model_name="ollama/llama3.2");
+glob llm: Model = Model(model_name="ollama/llama3.2");
 
 node Turn {
+    has seq: int;
     has role: str;
     has text: str;
 }
 
+def by_seq(t: Turn) -> int {
+    return t.seq;
+}
+
 def reply(history: str, question: str) -> str by llm();
+sem reply = "You are a helpful personal assistant. Answer the user's latest message, using the earlier conversation for context. Be concise.";
+sem reply.history = "Earlier turns, one per line, formatted as 'role: text'.";
+sem reply.question = "The user's latest message.";
 
 walker Ask {
     has question: str;
+    has reports: list[str] = [];
 
     can start with Root entry {
+        # Graph neighbours have no guaranteed order, so sort by sequence number.
+        turns: list[Turn] = sorted([here -->[?:Turn]], key=by_seq);
+
         # Only the most recent turns go into the prompt, to keep it bounded.
-        turns = [-->];
-        history = "";
+        history: str = "";
         for turn in turns[-12:] {
             history += turn.role + ": " + turn.text + "\n";
         }
 
-        answer = reply(history, self.question);
+        answer: str = reply(history, self.question);
 
-        here ++> Turn(role="user", text=self.question);
-        here ++> Turn(role="assistant", text=answer);
+        n: int = len(turns);
+        here ++> Turn(seq=n, role="user", text=self.question);
+        here ++> Turn(seq=n + 1, role="assistant", text=answer);
         report answer;
     }
 }
@@ -43,7 +56,7 @@ walker Ask {
 with entry {
     print("Type a message, or 'quit' to stop.");
     while True {
-        question = input("you> ");
+        question: str = input("you> ");
         if question == "quit" {
             break;
         }
