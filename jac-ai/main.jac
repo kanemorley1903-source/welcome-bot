@@ -26,9 +26,7 @@ def by_seq(t: Turn) -> int {
 }
 
 def reply(history: str, question: str) -> str by llm();
-sem reply = "You are a helpful personal assistant. Answer the user's latest message, using the earlier conversation for context. Be concise.";
-sem reply.history = "Earlier turns, one per line, formatted as 'role: text'.";
-sem reply.question = "The user's latest message.";
+sem reply = "You are a helpful personal assistant. Answer the user's latest question directly and briefly. Use the earlier conversation only when the question refers to it. Reply with your answer alone: do not prefix it with 'assistant:' and do not repeat the conversation.";
 
 walker Ask {
     has question: str;

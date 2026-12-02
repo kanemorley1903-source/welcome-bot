@@ -18,7 +18,7 @@ The model runs on your own machine through Ollama.
 | --- | --- |
 | `jac check main.jac` (jaclang 0.16.7, byllm 0.6.19) | Passes, no warnings |
 | Run with a stand-in model (byLLM `MockLLM`, canned replies) | Works: turns are stored, the walker gathers context in order, and memory survives a restart |
-| Run with a real model (Ollama) | **Not yet tested.** It reaches Ollama and fails with "connection refused" until Ollama is running |
+| Run with a real model (Ollama, `llama3.2` 3B, CPU only) | Works. Answers direct questions ("capital of France" gives "Paris") and keeps memory across restarts. Recalling earlier questions is weak with a 3B model |
 
 ## Setup
 
